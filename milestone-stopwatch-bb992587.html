@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>milestone stopwatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@600;700&family=Inconsolata:wght@400;700&family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── themes ── */
+body[data-theme="blue"] {
+  --bg:#f4f7fb; --surface:#fff; --surface2:#edf2f8; --border:#d0daea;
+  --accent:#1a5ec2; --accent-bg:rgba(26,94,194,0.08); --accent-border:rgba(26,94,194,0.28);
+  --accent2:#c2521a; --muted:#7a8fa8; --text:#0e1c2e;
+  --exc-bg:rgba(0,0,0,0.025); --exc-border:#d0daea; --exc-text:#b0b8c8;
+  --clock-glow:rgba(26,94,194,0.12);
+  --warn-bg:rgba(200,40,40,0.06); --warn-border:rgba(200,40,40,0.3); --warn-text:#b01010;
+  --pause-color:#7a4a20;
+}
+body[data-theme="lemon"] {
+  --bg:#f9f9f2; --surface:#fff; --surface2:#f2f2e8; --border:#ddddc8;
+  --accent:#8a7800; --accent-bg:rgba(200,180,0,0.1); --accent-border:rgba(180,160,0,0.3);
+  --accent2:#1a7a9a; --muted:#888870; --text:#1a1a14;
+  --exc-bg:rgba(0,0,0,0.02); --exc-border:#ddddc8; --exc-text:#b8b898;
+  --clock-glow:rgba(180,160,0,0.15);
+  --warn-bg:rgba(200,40,40,0.06); --warn-border:rgba(200,40,40,0.28); --warn-text:#a01010;
+  --pause-color:#1a7a9a;
+}
+body[data-theme="rose"] {
+  --bg:#fdf4f4; --surface:#fff; --surface2:#faeaea; --border:#e8d0d0;
+  --accent:#a01840; --accent-bg:rgba(160,24,64,0.07); --accent-border:rgba(160,24,64,0.22);
+  --accent2:#186a60; --muted:#a08080; --text:#1e0a0a;
+  --exc-bg:rgba(0,0,0,0.02); --exc-border:#e8d0d0; --exc-text:#c8a8a8;
+  --clock-glow:rgba(160,24,64,0.1);
+  --warn-bg:rgba(200,40,40,0.06); --warn-border:rgba(200,40,40,0.25); --warn-text:#a01010;
+  --pause-color:#186a60;
+}
+body[data-theme="forest"] {
+  --bg:#f3f6f2; --surface:#fff; --surface2:#e8ede6; --border:#c8d8c0;
+  --accent:#2a6020; --accent-bg:rgba(42,96,32,0.08); --accent-border:rgba(42,96,32,0.25);
+  --accent2:#704820; --muted:#7a9070; --text:#0e1e0a;
+  --exc-bg:rgba(0,0,0,0.02); --exc-border:#c8d8c0; --exc-text:#a8c0a0;
+  --clock-glow:rgba(42,96,32,0.12);
+  --warn-bg:rgba(200,40,40,0.06); --warn-border:rgba(200,40,40,0.25); --warn-text:#a01010;
+  --pause-color:#704820;
+}
+body[data-theme="slate"] {
+  --bg:#f2f3f5; --surface:#fff; --surface2:#e8eaee; --border:#cdd0d8;
+  --accent:#2e3a55; --accent-bg:rgba(46,58,85,0.07); --accent-border:rgba(46,58,85,0.22);
+  --accent2:#7a4a20; --muted:#8890a0; --text:#0a0e18;
+  --exc-bg:rgba(0,0,0,0.025); --exc-border:#cdd0d8; --exc-text:#b0b8c8;
+  --clock-glow:rgba(46,58,85,0.1);
+  --warn-bg:rgba(200,40,40,0.06); --warn-border:rgba(200,40,40,0.25); --warn-text:#a01010;
+  --pause-color:#7a4a20;
+}
+
+/* ── fonts ── */
+body[data-font="syne"]      { --fd:'Syne',sans-serif;           --fm:'DM Mono',monospace; }
+body[data-font="ibm"]       { --fd:'IBM Plex Mono',monospace;   --fm:'IBM Plex Mono',monospace; }
+body[data-font="fraunces"]  { --fd:'Fraunces',serif;            --fm:'Inconsolata',monospace; }
+body[data-font="jetbrains"] { --fd:'JetBrains Mono',monospace;  --fm:'JetBrains Mono',monospace; }
+body[data-font="space"]     { --fd:'Space Grotesk',sans-serif;  --fm:'Inconsolata',monospace; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--fm);
+  min-height: 100vh;
+  padding: 1.6rem 1.5rem 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.3rem;
+  transition: background 0.25s, color 0.25s;
+}
+
+/* ── topbar ── */
+.topbar {
+  width: 100%; max-width: 860px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.app-title {
+  font-family: var(--fd);
+  font-size: 0.6rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+.status-dot.live   { background: var(--accent);  animation: blink 1s step-end infinite; }
+.status-dot.paused { background: var(--pause-color); }
+@keyframes blink { 50% { opacity:0; } }
+
+.pickers { display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; }
+.picker-label {
+  font-size: 0.55rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--muted);
+}
+.scheme-btns, .font-btns { display:flex; gap:0.28rem; }
+.scheme-btn {
+  width:16px; height:16px; border-radius:50%;
+  border: 2px solid transparent; cursor: pointer;
+  transition: border-color 0.12s, transform 0.1s;
+}
+.scheme-btn:hover { transform: scale(1.22); }
+.scheme-btn.active { border-color: var(--text); }
+.scheme-btn[data-s="blue"]   { background:#1a5ec2; }
+.scheme-btn[data-s="lemon"]  { background:#c8b800; }
+.scheme-btn[data-s="rose"]   { background:#a01840; }
+.scheme-btn[data-s="forest"] { background:#2a6020; }
+.scheme-btn[data-s="slate"]  { background:#2e3a55; }
+.font-btn {
+  font-size: 0.6rem; padding: 0.16rem 0.42rem;
+  border-radius: 3px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--muted);
+  cursor: pointer; transition: all 0.12s;
+}
+.font-btn:hover { color:var(--text); border-color:var(--accent); }
+.font-btn.active { background:var(--accent-bg); border-color:var(--accent-border); color:var(--accent); }
+
+/* ── current time bar ── */
+.time-bar {
+  width: 100%; max-width: 860px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.now-display {
+  font-family: var(--fm);
+  font-size: 0.82rem;
+  color: var(--text);
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.now-label { font-size: 0.55rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.tz-select {
+  font-family: var(--fm);
+  font-size: 0.68rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.22rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  max-width: 220px;
+}
+.tz-select:focus { outline:none; border-color:var(--accent-border); }
+
+/* ── clock ── */
+.clock-wrap {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 0.28rem;
+}
+.clock {
+  font-family: var(--fd);
+  font-size: clamp(3.5rem, 11vw, 6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 2px 18px var(--clock-glow));
+  transition: color 0.25s;
+  line-height: 1;
+}
+.clock.running { animation: cpulse 2s ease-in-out infinite; }
+.clock.paused  { color: var(--pause-color); filter: none; }
+@keyframes cpulse {
+  0%,100% { filter: drop-shadow(0 2px 18px var(--clock-glow)); }
+  50%     { filter: drop-shadow(0 3px 32px var(--clock-glow)); }
+}
+.clock-meta { font-size:0.64rem; color:var(--muted); letter-spacing:0.08em; }
+.cur-seg-lbl { font-size:0.68rem; color:var(--accent2); height:1.1em; font-weight:600; letter-spacing:0.04em; }
+
+/* ── controls ── */
+.controls { display:flex; gap:0.55rem; align-items:center; flex-wrap:wrap; justify-content:center; }
+.btn {
+  font-family: var(--fd); font-weight:700;
+  font-size: 0.65rem; letter-spacing:0.13em;
+  text-transform: uppercase; padding: 0.46rem 1.2rem;
+  border-radius: 4px; border: none; cursor: pointer;
+  transition: all 0.12s;
+}
+.btn-primary  { background:var(--accent); color:var(--surface); }
+.btn-primary:hover { opacity:0.84; }
+.btn-primary:disabled { opacity:0.32; cursor:default; }
+.btn-pause    { background:var(--surface); color:var(--pause-color); border:1px solid var(--pause-color); opacity:0; pointer-events:none; transition:opacity 0.2s, color 0.2s; }
+.btn-pause.visible { opacity:1; pointer-events:auto; }
+.btn-secondary { background:var(--surface); color:var(--text); border:1px solid var(--border); }
+.btn-secondary:hover { border-color:var(--text); }
+
+/* ── timeline card ── */
+.tl-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:0.9rem 1.2rem 1.1rem;
+  width:100%; max-width:860px;
+}
+.card-hdr {
+  font-size: 0.57rem; letter-spacing:0.2em;
+  text-transform:uppercase; color:var(--muted);
+  margin-bottom:0.7rem; display:flex; align-items:center; gap:0.5rem;
+}
+.tl-legend { display:flex; gap:0.7rem; margin-left:auto; }
+.leg-item { display:flex; align-items:center; gap:0.28rem; font-size:0.54rem; color:var(--muted); }
+.leg-sw { width:11px; height:11px; border-radius:2px; }
+.leg-sw.inc { background:var(--accent-bg); border:1px solid var(--accent-border); }
+.leg-sw.exc {
+  background: repeating-linear-gradient(45deg,transparent,transparent 3px,rgba(0,0,0,0.04) 3px,rgba(0,0,0,0.04) 6px);
+  border:1px solid var(--exc-border);
+}
+
+.tl-outer { overflow-x:auto; padding-bottom:0.2rem; }
+.tl-bar {
+  position:relative; height:44px; min-width:500px;
+  background:var(--surface2); border-radius:5px;
+  border:1px solid var(--border); overflow:hidden;
+}
+.seg {
+  position:absolute; top:0; bottom:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:0.59rem; font-weight:600;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:0 5px; cursor:default;
+  transition:opacity 0.15s; letter-spacing:0.04em; font-family:var(--fm);
+}
+.seg.exc {
+  background: repeating-linear-gradient(45deg,transparent,transparent 4px,var(--exc-bg) 4px,var(--exc-bg) 8px);
+  border-right:1px solid var(--exc-border); color:var(--exc-text);
+}
+.seg:last-child { border-right:none; }
+.seg:hover { opacity:0.72; }
+
+.tl-labels { position:relative; height:20px; min-width:500px; margin-top:3px; }
+.tl-lbl {
+  position:absolute; font-size:0.55rem; color:var(--muted);
+  white-space:nowrap; transform:translateX(-50%);
+}
+.tl-lbl:first-child { transform:translateX(0); }
+.tl-lbl:last-child  { transform:translateX(-100%); }
+.tl-empty { text-align:center; font-size:0.64rem; color:var(--muted); padding:0.85rem 0; }
+
+/* ── milestones table ── */
+.card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:1.2rem;
+  width:100%; max-width:860px;
+}
+table { width:100%; border-collapse:collapse; font-size:0.76rem; }
+th {
+  text-align:left; font-size:0.54rem; letter-spacing:0.15em;
+  text-transform:uppercase; color:var(--muted);
+  padding:0 0.5rem 0.6rem; border-bottom:1px solid var(--border);
+  font-family:var(--fm);
+}
+td { padding:0.36rem 0.5rem; vertical-align:middle; }
+tr:not(:last-child) td { border-bottom:1px solid var(--surface2); }
+
+/* invalid row highlight */
+tr.invalid-row td { background:var(--warn-bg); }
+tr.invalid-row td:first-child {
+  border-left:3px solid var(--warn-border);
+  padding-left:calc(0.5rem - 3px);
+}
+.invalid-badge {
+  font-size:0.55rem; color:var(--warn-text);
+  font-family:var(--fm); white-space:nowrap;
+  display:flex; align-items:center; gap:0.2rem;
+}
+
+input[type="text"], input[type="datetime-local"] {
+  background:transparent; border:1px solid transparent;
+  color:var(--text); font-family:var(--fm); font-size:0.74rem;
+  padding:0.2rem 0.38rem; border-radius:3px; width:100%;
+  transition:border-color 0.14s, background 0.14s;
+}
+input:focus { outline:none; border-color:var(--accent-border); background:var(--surface2); }
+input[type="datetime-local"] { color-scheme:light; }
+
+.toggle { display:flex; align-items:center; gap:0.3rem; cursor:pointer; user-select:none; font-size:0.66rem; }
+.toggle input { display:none; }
+.toggle-pill {
+  width:28px; height:15px; background:var(--border);
+  border-radius:8px; position:relative; transition:background 0.18s; flex-shrink:0;
+}
+.toggle-pill::after {
+  content:''; position:absolute; top:2px; left:2px;
+  width:11px; height:11px; border-radius:50%; background:#fff;
+  transition:left 0.16s; box-shadow:0 1px 3px rgba(0,0,0,0.18);
+}
+.toggle input:checked + .toggle-pill { background:var(--accent); }
+.toggle input:checked + .toggle-pill::after { left:15px; }
+
+/* ── color swatches per row ── */
+.color-swatches { display:flex; gap:3px; align-items:center; flex-wrap:wrap; }
+.cswatch {
+  width:14px; height:14px; border-radius:3px;
+  cursor:pointer; border:2px solid transparent;
+  transition:border-color 0.1s, transform 0.1s;
+  flex-shrink:0;
+}
+.cswatch:hover { transform:scale(1.2); }
+.cswatch.active { border-color:var(--text); }
+.cswatch.clear-sw {
+  background: repeating-linear-gradient(45deg,#ddd,#ddd 2px,#fff 2px,#fff 5px);
+  border:1px solid #ccc;
+}
+
+.del-btn {
+  background:none; border:none; color:var(--muted);
+  cursor:pointer; font-size:0.8rem; padding:0.16rem 0.38rem;
+  border-radius:3px; transition:color 0.14s, background 0.14s; font-family:var(--fm);
+}
+.del-btn:hover { color:#b01010; background:rgba(176,16,16,0.07); }
+
+.add-btn {
+  margin-top:0.65rem; background:none;
+  border:1px dashed var(--border); color:var(--muted);
+  font-family:var(--fm); font-size:0.66rem;
+  padding:0.32rem 0.75rem; border-radius:4px;
+  cursor:pointer; letter-spacing:0.08em;
+  transition:color 0.14s, border-color 0.14s;
+}
+.add-btn:hover { color:var(--text); border-color:var(--text); }
+</style>
+</head>
+<body data-theme="blue" data-font="syne">
+
+<!-- topbar -->
+<div class="topbar">
+  <div class="app-title">
+    <span class="status-dot" id="dot"></span>
+    milestone stopwatch
+  </div>
+  <div class="pickers">
+    <span class="picker-label">color</span>
+    <div class="scheme-btns">
+      <div class="scheme-btn active" data-s="blue"   onclick="setTheme('blue')"   title="blue"></div>
+      <div class="scheme-btn"        data-s="lemon"  onclick="setTheme('lemon')"  title="lemon"></div>
+      <div class="scheme-btn"        data-s="rose"   onclick="setTheme('rose')"   title="rose"></div>
+      <div class="scheme-btn"        data-s="forest" onclick="setTheme('forest')" title="forest"></div>
+      <div class="scheme-btn"        data-s="slate"  onclick="setTheme('slate')"  title="slate"></div>
+    </div>
+    <span class="picker-label" style="margin-left:0.4rem;">font</span>
+    <div class="font-btns">
+      <button class="font-btn active" data-f="syne"      onclick="setFont('syne')"      style="font-family:'Syne',sans-serif">Syne</button>
+      <button class="font-btn"        data-f="ibm"       onclick="setFont('ibm')"       style="font-family:'IBM Plex Mono',monospace">IBM</button>
+      <button class="font-btn"        data-f="fraunces"  onclick="setFont('fraunces')"  style="font-family:'Fraunces',serif">Frau</button>
+      <button class="font-btn"        data-f="jetbrains" onclick="setFont('jetbrains')" style="font-family:'JetBrains Mono',monospace">JBM</button>
+      <button class="font-btn"        data-f="space"     onclick="setFont('space')"     style="font-family:'Space Grotesk',sans-serif">SG</button>
+    </div>
+  </div>
+</div>
+
+<!-- current time + timezone -->
+<div class="time-bar">
+  <div class="now-display">
+    <span class="now-label">now</span>
+    <span id="nowClock">—</span>
+  </div>
+  <select class="tz-select" id="tzSelect" onchange="onTzChange()"></select>
+</div>
+
+<!-- clock -->
+<div class="clock-wrap">
+  <div class="clock" id="clock">00:00:00</div>
+  <div class="clock-meta" id="clock-meta">elapsed (excl. breaks) · not running</div>
+  <div class="cur-seg-lbl" id="cur-seg"></div>
+</div>
+
+<!-- controls -->
+<div class="controls">
+  <button class="btn btn-primary"   id="startBtn"  onclick="startNow()">▶ start now</button>
+  <button class="btn btn-pause"     id="pauseBtn"  onclick="togglePause()">⏸ pause</button>
+  <button class="btn btn-secondary"               onclick="resetClock()">↺ reset</button>
+</div>
+
+<!-- timeline -->
+<div class="tl-card">
+  <div class="card-hdr">
+    timeline
+    <div class="tl-legend">
+      <div class="leg-item"><div class="leg-sw inc"></div>included</div>
+      <div class="leg-item"><div class="leg-sw exc"></div>excluded</div>
+    </div>
+  </div>
+  <div class="tl-outer">
+    <div class="tl-bar" id="tlBar"><div class="tl-empty">add milestones with datetimes to see timeline</div></div>
+    <div class="tl-labels" id="tlLabels"></div>
+  </div>
+</div>
+
+<!-- milestones table -->
+<div class="card">
+  <div class="card-hdr">milestones</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%">period</th>
+        <th style="width:22%">start</th>
+        <th style="width:22%">end</th>
+        <th style="width:11%">include</th>
+        <th style="width:18%">color</th>
+        <th style="width:9%"></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <button class="add-btn" onclick="addRow()">+ add milestone</button>
+</div>
+
+<script>
+// ── palette for period colors ───────────────────────────────────
+const PALETTE = [
+  { hex:'#e05c2a', name:'orange'  },
+  { hex:'#d4a017', name:'amber'   },
+  { hex:'#3aaa5c', name:'green'   },
+  { hex:'#2a8fd4', name:'sky'     },
+  { hex:'#7c4dcc', name:'purple'  },
+  { hex:'#d43a7c', name:'pink'    },
+  { hex:'#4a9a9a', name:'teal'    },
+  { hex:'#8a6a3a', name:'brown'   },
+];
+
+function hexToRgba(hex, a) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ── state ───────────────────────────────────────────────────────
+let rows = [
+  { id:1, label:'Checkpoint 1', start:'', end:'', included:true,  color:null },
+  { id:2, label:'GNG 1',        start:'', end:'', included:true,  color:null },
+  { id:3, label:'Break',        start:'', end:'', included:false, color:null },
+];
+let nextId = 4;
+let timerInterval = null;
+let running = false;
+let paused  = false;
+let startedAt  = null;  // effective start (adjusted on resume)
+let pausedAt   = null;  // wall clock when pause began
+
+// ── timezone ────────────────────────────────────────────────────
+const TZLIST = [
+  'Pacific/Honolulu','America/Anchorage','America/Los_Angeles','America/Denver',
+  'America/Chicago','America/New_York','America/Sao_Paulo','America/Argentina/Buenos_Aires',
+  'Europe/London','Europe/Paris','Europe/Berlin','Europe/Rome','Europe/Moscow',
+  'Africa/Cairo','Africa/Lagos','Asia/Dubai','Asia/Karachi','Asia/Kolkata',
+  'Asia/Dhaka','Asia/Bangkok','Asia/Jakarta','Asia/Singapore','Asia/Kuala_Lumpur',
+  'Asia/Shanghai','Asia/Tokyo','Asia/Seoul','Australia/Perth','Australia/Sydney',
+  'Pacific/Auckland',
+];
+
+let userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function populateTzSelect() {
+  const sel = document.getElementById('tzSelect');
+  // check if browser tz is in our list; if not, prepend it
+  const list = TZLIST.includes(userTz) ? TZLIST : [userTz, ...TZLIST];
+  list.forEach(tz => {
+    const opt = document.createElement('option');
+    opt.value = tz;
+    // show offset
+    try {
+      const offset = new Intl.DateTimeFormat('en',{timeZoneName:'short',timeZone:tz})
+        .formatToParts(new Date()).find(p=>p.type==='timeZoneName').value;
+      opt.textContent = `${tz.replace('_',' ')} (${offset})`;
+    } catch { opt.textContent = tz; }
+    if (tz === userTz) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function onTzChange() {
+  userTz = document.getElementById('tzSelect').value;
+}
+
+function fmtNow() {
+  return new Date().toLocaleTimeString('en',{
+    timeZone: userTz,
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false
+  });
+}
+
+// ── theme / font ────────────────────────────────────────────────
+function setTheme(t) {
+  document.body.dataset.theme = t;
+  document.querySelectorAll('.scheme-btn').forEach(b => b.classList.toggle('active', b.dataset.s===t));
+}
+function setFont(f) {
+  document.body.dataset.font = f;
+  document.querySelectorAll('.font-btn').forEach(b => b.classList.toggle('active', b.dataset.f===f));
+}
+
+// ── helpers ─────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const pad = n => String(Math.floor(n)).padStart(2,'0');
+function fmtDur(ms) {
+  if (ms<0) ms=0;
+  const s=Math.floor(ms/1000);
+  return `${pad(s/3600)}:${pad((s%3600)/60)}:${pad(s%60)}`;
+}
+function pdt(s) { return s ? new Date(s).getTime() : NaN; }
+function fmtT(ts) {
+  return new Date(ts).toLocaleTimeString('en',{
+    timeZone: userTz, hour:'2-digit', minute:'2-digit', hour12:false
+  });
+}
+function isInvalid(r) {
+  const s=pdt(r.start), e=pdt(r.end);
+  return !isNaN(s) && !isNaN(e) && s>=e;
+}
+
+// ── clock logic ─────────────────────────────────────────────────
+function computeElapsed(now) {
+  let total = 0;
+  const valid = rows.filter(r => !isNaN(pdt(r.start)) && !isNaN(pdt(r.end)) && !isInvalid(r));
+  for (const r of valid) {
+    if (!r.included) continue;
+    const clampedEnd = Math.min(pdt(r.end), now);
+    if (clampedEnd > pdt(r.start)) total += clampedEnd - pdt(r.start);
+  }
+  if (startedAt && running && !paused) {
+    const ends = valid.map(r=>pdt(r.end)).filter(Boolean);
+    const lastEnd = ends.length ? Math.max(...ends) : 0;
+    const inSeg = valid.some(r => now>=pdt(r.start) && now<=pdt(r.end));
+    if (!inSeg && lastEnd < now) total += now - Math.max(startedAt, lastEnd||startedAt);
+  }
+  return total;
+}
+
+function curSegLabel(now) {
+  for (const r of rows) {
+    const s=pdt(r.start), e=pdt(r.end);
+    if (!isNaN(s)&&!isNaN(e)&&now>=s&&now<=e)
+      return r.included ? `▶ ${r.label}` : `⏸ ${r.label} (excluded)`;
+  }
+  return '';
+}
+
+function tick() {
+  const now = Date.now();
+  $('clock').textContent = fmtDur(computeElapsed(now));
+  $('cur-seg').textContent = curSegLabel(now);
+  $('nowClock').textContent = fmtNow();
+  renderTimeline();
+}
+
+function startNow() {
+  if (running) return;
+  startedAt = Date.now(); running = true; paused = false;
+  $('dot').classList.add('live');
+  $('dot').classList.remove('paused');
+  $('clock').classList.add('running');
+  $('clock').classList.remove('paused');
+  $('clock-meta').textContent = 'elapsed (excl. breaks) · live';
+  $('startBtn').disabled = true;
+  $('pauseBtn').classList.add('visible');
+  $('pauseBtn').textContent = '⏸ pause';
+  timerInterval = setInterval(tick, 500);
+}
+
+function togglePause() {
+  if (!running) return;
+  if (!paused) {
+    // pause
+    paused = true;
+    pausedAt = Date.now();
+    clearInterval(timerInterval);
+    $('dot').classList.remove('live');
+    $('dot').classList.add('paused');
+    $('clock').classList.remove('running');
+    $('clock').classList.add('paused');
+    $('clock-meta').textContent = 'elapsed (excl. breaks) · paused';
+    $('pauseBtn').textContent = '▶ resume';
+  } else {
+    // resume — shift startedAt forward by pause duration
+    const pauseDuration = Date.now() - pausedAt;
+    startedAt += pauseDuration;
+    paused = false; pausedAt = null;
+    $('dot').classList.remove('paused');
+    $('dot').classList.add('live');
+    $('clock').classList.remove('paused');
+    $('clock').classList.add('running');
+    $('clock-meta').textContent = 'elapsed (excl. breaks) · live';
+    $('pauseBtn').textContent = '⏸ pause';
+    timerInterval = setInterval(tick, 500);
+  }
+}
+
+function resetClock() {
+  clearInterval(timerInterval);
+  running=false; paused=false; startedAt=null; pausedAt=null;
+  $('dot').classList.remove('live','paused');
+  $('clock').classList.remove('running','paused');
+  $('clock').textContent = '00:00:00';
+  $('clock-meta').textContent = 'elapsed (excl. breaks) · not running';
+  $('cur-seg').textContent = '';
+  $('startBtn').disabled = false;
+  $('pauseBtn').classList.remove('visible');
+  $('pauseBtn').textContent = '⏸ pause';
+  renderTimeline();
+}
+
+// ── table rendering ─────────────────────────────────────────────
+function swatchesHTML(rowId, currentColor) {
+  let html = `<div class="color-swatches">`;
+  // clear option
+  html += `<div class="cswatch clear-sw${currentColor===null?' active':''}" title="theme default" onclick="setColor(${rowId},null)"></div>`;
+  PALETTE.forEach(p => {
+    const active = currentColor===p.hex ? ' active' : '';
+    html += `<div class="cswatch${active}" style="background:${p.hex}" title="${p.name}" onclick="setColor(${rowId},'${p.hex}')"></div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderTable() {
+  const tbody = $('tbody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const inv = isInvalid(r);
+    const tr = document.createElement('tr');
+    if (inv) tr.classList.add('invalid-row');
+    tr.innerHTML = `
+      <td>
+        <input type="text" value="${r.label}" onchange="updRow(${r.id},'label',this.value)"/>
+        ${inv ? `<div class="invalid-badge">⚠ start ≥ end</div>` : ''}
+      </td>
+      <td><input type="datetime-local" value="${r.start}" onchange="updRow(${r.id},'start',this.value)"/></td>
+      <td><input type="datetime-local" value="${r.end}"   onchange="updRow(${r.id},'end',this.value)"/></td>
+      <td>
+        <label class="toggle">
+          <input type="checkbox" ${r.included?'checked':''} onchange="updRow(${r.id},'included',this.checked)"/>
+          <span class="toggle-pill"></span>
+          <span style="color:${r.included?'var(--accent)':'var(--muted)'}; font-size:0.64rem">${r.included?'yes':'no'}</span>
+        </label>
+      </td>
+      <td>${swatchesHTML(r.id, r.color)}</td>
+      <td><button class="del-btn" onclick="delRow(${r.id})">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  renderTimeline();
+}
+
+function updRow(id, k, v) {
+  const r = rows.find(x=>x.id===id);
+  if (!r) return;
+  r[k] = v;
+  renderTable();
+}
+function setColor(id, hex) {
+  const r = rows.find(x=>x.id===id);
+  if (!r) return;
+  r.color = hex;
+  renderTable();
+}
+function addRow() {
+  rows.push({ id:nextId++, label:'New milestone', start:'', end:'', included:true, color:null });
+  renderTable();
+}
+function delRow(id) {
+  rows = rows.filter(r=>r.id!==id);
+  renderTable();
+}
+
+// ── timeline rendering ──────────────────────────────────────────
+function renderTimeline() {
+  const bar=$('tlBar'), labels=$('tlLabels');
+  bar.innerHTML=''; labels.innerHTML='';
+  const valid = rows.filter(r => !isNaN(pdt(r.start))&&!isNaN(pdt(r.end))&&!isInvalid(r));
+  if (!valid.length) {
+    bar.innerHTML='<div class="tl-empty">add milestones with datetimes to see timeline</div>';
+    return;
+  }
+  const tmin=Math.min(...valid.map(r=>pdt(r.start)));
+  const tmax=Math.max(...valid.map(r=>pdt(r.end)));
+  const span=tmax-tmin||1;
+
+  valid.forEach(r => {
+    const s=pdt(r.start), e=pdt(r.end);
+    const left  = ((s-tmin)/span)*100;
+    const width = ((e-s)/span)*100;
+    const seg = document.createElement('div');
+    seg.className = `seg ${r.included?'inc':'exc'}`;
+    seg.style.left  = left+'%';
+    seg.style.width = Math.max(width,0.5)+'%';
+    seg.textContent = width>4 ? r.label : '';
+    seg.title = `${r.label}\n${fmtT(s)} → ${fmtT(e)}\n${r.included?'✓ included':'✗ excluded'}`;
+
+    // custom color overrides theme accent for included segs
+    if (r.color && r.included) {
+      seg.style.background = hexToRgba(r.color, 0.13);
+      seg.style.borderRight = `1px solid ${hexToRgba(r.color, 0.45)}`;
+      seg.style.color = r.color;
+    } else if (r.included) {
+      seg.style.background = 'var(--accent-bg)';
+      seg.style.borderRight = '1px solid var(--accent-border)';
+      seg.style.color = 'var(--accent)';
+    }
+    bar.appendChild(seg);
+
+    const lbl = document.createElement('div');
+    lbl.className='tl-lbl'; lbl.style.left=left+'%';
+    lbl.textContent = fmtT(s);
+    labels.appendChild(lbl);
+  });
+
+  // end label
+  const endLbl = document.createElement('div');
+  endLbl.className='tl-lbl'; endLbl.style.left='100%';
+  endLbl.textContent = fmtT(pdt(valid[valid.length-1].end));
+  labels.appendChild(endLbl);
+
+  // live cursor
+  if (running && !paused) {
+    const now=Date.now();
+    if (now>=tmin && now<=tmax) {
+      const c=document.createElement('div');
+      c.style.cssText=`position:absolute;top:0;bottom:0;width:2px;background:var(--accent2);left:${((now-tmin)/span)*100}%;z-index:10;box-shadow:0 0 6px var(--accent2);`;
+      bar.appendChild(c);
+    }
+  }
+}
+
+// ── init ────────────────────────────────────────────────────────
+populateTzSelect();
+renderTable();
+
+// live "now" clock even when stopwatch not running
+setInterval(() => { $('nowClock').textContent = fmtNow(); }, 1000);
+$('nowClock').textContent = fmtNow();
+</script>
+</body>
+</html>
